@@ -10,22 +10,7 @@ from app.core.config import settings, UPLOAD_DIR
 from contextlib import asynccontextmanager
 from loguru import logger
 
-# import ngrok
 
-# import model.users as users
-
-
-# users.Base.metadata.create_all(bind=engine)
-# from app.core.config import settings
-# print(" ")
-# print(" ")
-# print(" ")
-# print(" ")
-# print(f"Database URL: {settings.db_names}")
-# print(f"Secret Key: {settings.secret_key}")
-# print(" ")
-# print(" ")
-# print(" ")
 templates = Jinja2Templates(directory="app/templates")
 
 # APPLICATION_PORT = 5000
@@ -34,7 +19,6 @@ templates = Jinja2Templates(directory="app/templates")
 app = FastAPI(
     title=settings.name,
     version=settings.version,
-    # lifespan=lifespan 
 )
 
 origin=[    
@@ -66,10 +50,6 @@ async def init_db():
 @app.get('/',response_class=HTMLResponse, tags=["Root"])
 async def Home(request: Request):
     return templates.TemplateResponse("home.html", {"request": request})
-
-# @app.on_event("shutdown")
-# async def shutdown_db():
-#     await engine.dispose()
 
 app.include_router(api_router)
 app.include_router(budgetRouter, prefix="/we-budget", tags=["we-budget"])

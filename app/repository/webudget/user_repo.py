@@ -10,7 +10,7 @@ from fastapi import status
 # from app.model.UserModels.users import Users
 from app.model.we_budget.users_models import Users
 # from app.repository.authentications.tokens import verify_token
-from app.repository.webudget.helpers import create_access_token, verify_token
+from app.repository.webudget.helpers import create_access_token, create_jwt, generate_user_id, verify_token
 from app.schemas.webudget.users.users_shema import UserRegistrationShema
 from app.model.helper import StatusHelper
 from app.utils import hash_password as hash
@@ -41,10 +41,13 @@ async def user_login(db:AsyncSession, request):
                 return StatusHelper(code=status.HTTP_401_UNAUTHORIZED, status="Unverified Email Address", message="Please verify your email address before logging in.")
             if(not hash.verify_password(request.password, _user.password)):
                 return StatusHelper(code=status.HTTP_401_UNAUTHORIZED, status="Error", message="Wrong password")
+        if request.password is None and request.token is None:
+            return StatusHelper(code=status.HTTP_400_BAD_REQUEST, status="Error", message="Please provide your password to login.")
         
-        jwt_data = {"sub": str(_user.id), "name" : _user.name, "email" : _user.email, "create_at" : datetime.now().timestamp(), "role_type" : "webudget_user"}
-        access_token_expires = timedelta(minutes=settings.access_token_expire_minutes())
-        access_token = create_access_token(data=jwt_data, expires_delta=access_token_expires)
+        # jwt_data = {"sub": str(_user.id), "name" : _user.name, "email" : _user.email, "create_at" : datetime.now().timestamp(), "role_type" : "webudget_user"}
+        # access_token_expires = timedelta(minutes=settings.access_token_expire_minutes())
+        # access_token = create_access_token(data=jwt_data, expires_delta=access_token_expires)
+        access_token, access_token_expires = create_jwt(sub=str(_user.uid), user=_user, type="webudget_user")
         
 
         expire = datetime.now() + (access_token_expires or timedelta(minutes=settings.access_token_expire_minutes()))
@@ -62,8 +65,9 @@ async def user_registration(db:Session, user: UserRegistrationShema):
     try:
 
         print(user.userId)
+
         new_user = Users(
-            uid = user.userId,
+            uid = generate_user_id(),
             name = user.name,
             email = user.email,
             password = hash.hash_password(user.password)
@@ -71,9 +75,10 @@ async def user_registration(db:Session, user: UserRegistrationShema):
 
         print(new_user)
 
-        jwt_data = {"sub": user.userId, "name" : user.name, "email" : user.email, "create_at" : datetime.now().timestamp(), "role_type" : "user", "type":"webudget"}
-        access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
-        token = create_access_token(data=jwt_data, expires_delta=access_token_expires)
+        # jwt_data = {"sub": new_user.uid, "name" : user.name, "email" : user.email, "create_at" : datetime.now().timestamp(), "role_type" : "user", "type":"webudget"}
+        # access_token_expires = timedelta(minutes=settings.access_token_expire_minutes())
+        # token = create_access_token(data=jwt_data, expires_delta=access_token_expires)
+        token, _ =  create_jwt(sub=new_user.uid, user=user, type="webudget_user")
         is_success = send_verification_email(toEmail=new_user.email, token=token)
         if(is_success):
             
@@ -122,4 +127,32 @@ async def activate_email(db: AsyncSession, email:str):
             code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             status="Error",
             message="Something went wrong during email verification."
+        )
+
+
+async def resend_verification_email(db: AsyncSession, email:str):
+    try:
+        stmt = select(Users).where(Users.email == email )
+        result = await db.execute(stmt) 
+        _user = result.scalar_one_or_none()
+
+        if _user is None:
+            return StatusHelper(code=404, status="Empty", message="User with the provided email is not registered.")
+        
+        if _user.is_verified:
+            return StatusHelper(code=400, status="Error", message="Email is already verified.")
+        
+        token, _ =  create_jwt(sub=_user.uid, user=_user, type="webudget_user")
+        is_success = send_verification_email(toEmail=_user.email, token=token)
+        if(is_success):
+            return StatusHelper(code=200, status="OK", message="Verification email resent successfully.")
+        else:
+            return StatusHelper(code=400, status="Error", message="Token generation failed")
+        
+    except Exception as e:
+        print("Error during resending verification email:", e)
+        return StatusHelper(
+            code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            status="Error",
+            message="Something went wrong during resending verification email."
         )

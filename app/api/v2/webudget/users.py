@@ -60,3 +60,12 @@ async def verification_webudget(id:str, request: Request, db: AsyncSession = Dep
         "request": request,
         "message": _result.message
     })
+
+@user_router.get("/request-verification/{email}")
+async def request_verification_email(email:str, db: AsyncSession = Depends(get_webudget_db)):
+    _result = await user_repo.resend_verification_email(db=db, email=email)
+
+    if _result.code != 200:
+        raise HTTPException(status_code=_result.code, detail=_result.message)
+    else:
+        return Response(code=_result.code, status=_result.status, message=_result.message, result=None).dict(exclude_none=True)

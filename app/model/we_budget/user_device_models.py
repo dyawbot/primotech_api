@@ -11,10 +11,10 @@ class UserDeviceModels(WeBudgetBase, Stamp):
     __tablename__ = "tbl_user_device"
 
     id = Column(Integer, primary_key=True, index=True)
-    device_id = Column(String, nullable = False, index =True)
-    user_id = Column(String,ForeignKey("tbl_user.uid"), nullable = False, index=True) ## in my ERD this is ForeignKey, how to implement
-    blocked_status = Column(String,nullable =False, index=True)
-    blocked_at = Column(DateTime(timezone=True), server_default=func.now(),nullable=False)
-    reason = Column(String, nullable=False, index=True)
+    device_id = Column(String, nullable = False, index =True, unique=True)
+    user_id = Column(String,ForeignKey("tbl_user.uid"), nullable = False, index=True, unique=True)
+    blocked_status = Column(String,nullable =True, index=True)
+    blocked_at = Column(DateTime(timezone=True), server_default=func.now(),nullable=True)
+    reason = Column(String, nullable=True, index=True)
 
     user = relationship("Users", back_populates="devices")
